@@ -33,7 +33,7 @@ This module is provided **as-is**, without any warranty, for experimentation/ben
 
 - It has not been tested on other devices or root method combinations.
 - All risks of use, including but not limited to bootloops, soft-bricking, battery damage, or other hardware damage, are **entirely the user's responsibility**.
-- The author (**Afif Sakti**) is not responsible for any device damage resulting from the use of this module, especially on devices other than the Infinix GT 30 Pro, which have not been tested.
+- The author (**afifcom321**) is not responsible for any device damage resulting from the use of this module, especially on devices other than the Infinix GT 30 Pro, which have not been tested.
 
 Only use this module if you understand the risks and know how to recover your device (e.g. via recovery mode or an official flashing tool) in case of a bootloop.
 
@@ -136,7 +136,7 @@ At the end of the log you should see:
 
 ## Author
 
-**Afif Sakti** - [github.com/afifcom321](https://github.com/afifcom321)
+**afifcom321** - [github.com/afifcom321](https://github.com/afifcom321)
 
 ## License
 
