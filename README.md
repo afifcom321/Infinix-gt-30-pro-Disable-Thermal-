@@ -1,135 +1,143 @@
-# GT 30 Pro Thermal Kill - Disable Thermal Only
+# GT30Pro Thermal Kill (v1.1-KSU)
 
-![version](https://img.shields.io/badge/version-v1.3--KSU-blue)
-![platform](https://img.shields.io/badge/platform-KernelSU-green)
-![chipset](https://img.shields.io/badge/chipset-MediaTek-orange)
+> **Note: a newer version is available.**
+> Version v1.1 tried to lock CPU/GPU frequencies, but the lock did not work reliably. It is **strongly recommended to download the latest "Thermal Only" version (v1.2)** instead. It keeps only the thermal disable features, which are the part that actually works, and drops the unsuccessful frequency lock and other extras. v1.1 is kept here for reference only.
 
-A KernelSU module for the **Infinix GT 30 Pro (MediaTek)** that does one thing: **disables thermal throttling**, with a built-in **WebUI** to pick a profile and choose exactly which parameters to disable. All other features from earlier versions (CPU/GPU frequency lock, APU unlock, battery throttle disable, SchedTune, etc.) have been removed.
+A **KernelSU** module that performs a deep bypass of the built-in thermal throttling system on the **Infinix GT 30 Pro** (MediaTek chipset). It disables kernel/DVFS-level temperature limiting (thermal zones, cooling devices, DVFS ceiling, battery throttle) without stopping the `vendor.thermal-mediatek` service (so the system doesn't flag a thermal anomaly). Frequency lock attempts for CPU/GPU are included in this version, but **they were not successful**, so the governor effectively stays at the system's default behavior.
 
-**Author:** afifcom321
-**GitHub:** [github.com/afifcom321](https://github.com/afifcom321)
-
----
-
-## Warning
-
-This module turns off the device's built-in temperature protection. With thermal disabled:
-
-- The phone can run much hotter, especially under heavy load or while charging.
-- Prolonged overheating may shorten battery life and damage components.
-- You use this module **at your own risk**. The author is not responsible for any damage to your device.
-
-Monitor temperatures while using the device, and avoid heavy workloads in direct sunlight or inside thick cases.
+> **Testing status:** tested only with **KernelSU** on the **Infinix GT 30 Pro**. **Not tested** on Magisk or on other MediaTek devices/chipsets.
+>
+> **Intended use:** this module is designed to be used **only during a benchmark session**. Uninstall/disable it right after benchmarking. Do not leave it active for daily use.
 
 ---
 
-## Features
+## Warning Before You Install
 
-| # | Feature | Description |
-|---|---------|-------------|
-| 1 | Stop other thermal HALs | `android.hardware.thermal-service.mediatek`, `thermal_core` and `thermald` are stopped |
-| 2 | Disable kernel thermal zones | All `thermal_zone*` set to `disabled`, trip points raised to 200°C |
-| 3 | Cooling devices to state 0 | All `cooling_device*` forced to state 0 |
-| 4 | Remove MTK thermal limits | Zeroes thermal limit nodes under `/proc/cpufreq` and `/proc/mtk_thermal` |
-| 5 | Watchdog | Resets cooling devices every 5 seconds and stops the thermal service if it restarts |
-| 6 | Thermal props | `system.prop` contains thermal-related props only (MTK Thermal 2.0, DVFS/APU/PowerHAL thermal, thermal cutoff) |
+This module **disables almost all of the device's thermal protection mechanisms**:
 
-`vendor.thermal-mediatek` is **left running** (it is not stopped), same as in v1.1.
+- All kernel thermal zones are disabled, with trip points raised to 200 °C.
+- All cooling devices are forced to state 0 (throttling never activates), enforced by a watchdog that runs every 5 seconds.
+- MediaTek's DVFS thermal ceiling is removed.
+- Battery throttle (performance limiting when the battery is low/hot) is disabled.
+- APU/NPU (AI engine) is set to maximum frequency (lock attempt).
+
+As a result, the device **can get very hot**, the battery **may degrade faster**, and extended/heavy use (gaming, repeated benchmarking) **risks permanent hardware damage**. This module is meant **only for short benchmark sessions**, not daily use: **uninstall it right after benchmarking**.
+
+Because thermal protection is deliberately disabled, **always monitor device temperature manually** while this module is active, and stop using it (uninstall / reboot) if the device gets excessively hot.
+
+---
+
+## Liability Disclaimer
+
+This module is provided **as-is**, without any warranty, for experimentation/benchmarking purposes on the Infinix GT 30 Pro with KernelSU.
+
+- It has not been tested on other devices or root method combinations.
+- All risks of use, including but not limited to bootloops, soft-bricking, battery damage, or other hardware damage, are **entirely the user's responsibility**.
+- The author (**afifcom321**) is not responsible for any device damage resulting from the use of this module, especially on devices other than the Infinix GT 30 Pro, which have not been tested.
+
+Only use this module if you understand the risks and know how to recover your device (e.g. via recovery mode or an official flashing tool) in case of a bootloop.
 
 ---
 
-## WebUI
+## What This Module Does
 
-Open **KernelSU > Modules > GT 30 Pro Thermal Kill** and tap the WebUI button (Magisk users can use KSUWebUI or MMRL).
+1. **Stops non-essential thermal services**: kills `android.hardware.thermal-service.mediatek`, `thermal_core`, `thermald`, and any other process containing "thermal" in its name, **except** `vendor.thermal-mediatek`, which is deliberately left running.
+2. **Disables all kernel thermal zones**: mode set to `disabled`, all trip points raised to 200000 (200 °C), policy switched to `user_space`.
+3. **Forces cooling devices to state 0**: ensures no cooling-device-side throttling is ever active.
+4. **Frequency lock attempts (not successful)**: tries to set CPU/GPU governors and min/max frequencies to maximum. In testing this did not take effect, which is why v1.2 removes it.
+5. **APU/NPU unlock**: APU/MDLA (AI engine) frequency set to maximum to try to improve AI/benchmark scores.
+6. **Battery throttle disable**: disables battery-level-based power capping (`persist.vendor.battery.perf.disable`, etc.).
+7. **Scheduler tuning**: raises `schedtune.boost` for top-app/foreground, disables `sched_autogroup` and `cpu_dma_latency`, enables CPU boost.
+8. **Removes MediaTek's DVFS thermal ceiling** via several debugfs/procfs paths.
+9. **"Safe" watchdog**: a background loop that checks every 5 seconds whether `android.hardware.thermal-service.mediatek` has restarted (and stops it again) and resets any cooling device that becomes active again, **without** touching `vendor.thermal-mediatek`.
 
-- **Live readout:** hottest thermal zone, battery temperature, zones disabled, active cooling devices, watchdog and HAL status.
-- **Profiles:** Off, Light, Balanced, Full, or Custom (selected automatically when you change a switch).
-- **Per-parameter switches:** thermal zones, zone policy, trip points (with an adjustable limit from 60 to 200 C), cooling devices, MediaTek limits, thermal services, watchdog (adjustable interval) and six groups of system properties.
-- **Apply changes:** kernel and service options apply immediately. System properties and reverted options take effect after a reboot, and a Reboot button appears when needed.
-
-| Profile | What it does |
-|---------|--------------|
-| Off | Module does nothing |
-| Light | Cooling devices to state 0, MediaTek limits removed, watchdog |
-| Balanced | Light plus trip points at 95 C and core thermal props |
-| Full | Everything on, trip limit 200 C (same as v1.2, and the default) |
-
-Your selection is stored in `/data/adb/gt30pro_thermal/config.conf`, so it survives module updates. Delete that file to return to Full.
+Activity logs are saved to:
+```
+/data/local/tmp/gt30pro_thermal.log
+```
 
 ---
+
+## Module File Structure
+
+| File | Purpose |
+|---|---|
+| `module.prop` | Module metadata (id, name, version, author, description) shown in KernelSU/Magisk Manager |
+| `system.prop` | Build-time properties: disables MTK Thermal 2.0, DVFS bypass, APU/NPU thermal disable, battery throttle disable |
+| `customize.sh` | Install-time script: prints info & instructions in the KernelSU Manager screen, copies module files |
+| `post-fs-data.sh` | Runs very early (before full boot): disables thermal zones via sysfs as early as possible |
+| `service.sh` | Runs after boot completes: performs the thermal bypass (frequency lock attempts, APU unlock, battery throttle disable, scheduler tuning) and starts the watchdog |
+
+---
+
+## Requirements
+
+- Infinix GT 30 Pro (MediaTek chipset)
+- Unlocked bootloader
+- Root access via **KernelSU**
+- Terminal/ADB access recommended, for checking logs or emergency uninstall
 
 ## Installation
 
-1. Download `GT30Pro-ThermalKill-v1_3-WebUI.zip` from the Releases page.
-2. Open **KernelSU**, go to **Modules**, tap **Install** and select the zip.
-3. **Reboot** your device.
-4. Done. The module applies automatically on every boot.
+1. Download the module zip from this repo's Releases page. **Prefer the latest Thermal Only version (v1.2) over this one.**
+2. Open **KernelSU Manager**.
+3. Go to **Module > Install from storage**, then select the module zip.
+4. Wait for installation to finish, then **reboot** the device.
+5. After boot, check the log at `/data/local/tmp/gt30pro_thermal.log` to confirm the module is running correctly.
+6. Run your benchmark, then **uninstall the module** (see [Uninstalling](#uninstalling)) right after. Don't leave it installed for daily use.
 
-### Verify it is working
+## Benchmark Tips (from the module author's notes)
 
-Check the log at `/data/local/tmp/gt30pro_thermal.log`:
+- Charge the battery to 80% or higher before benchmarking.
+- Or keep the charger connected during the benchmark.
+- Let the device cool down for about 5 minutes before testing.
+- Close all background apps before running AnTuTu or any other benchmark.
 
-```sh
-su -c cat /data/local/tmp/gt30pro_thermal.log
+## Post-Install Verification
+
+Check the log via terminal/ADB:
+```bash
+cat /data/local/tmp/gt30pro_thermal.log
 ```
 
-The log shows how many thermal zones and cooling devices were disabled.
+At the end of the log you should see:
+- `vendor.thermal-mediatek`: **running** (intentionally left running)
+- `android.hardware.thermal-service.mediatek`: **stopped**
+- CPU0 and CPU7 frequencies shown for information only. The frequency lock is not reliable, so they follow the system's default behavior.
 
----
+## Uninstalling
 
-## Uninstall
+1. Open **KernelSU Manager > Modules**.
+2. Find **GT 30 Pro Thermal Kill**, then select **Remove/Uninstall**.
+3. Reboot the device.
 
-1. Open KernelSU, go to **Modules**, and remove or disable **GT 30 Pro Thermal Kill**.
-2. **Reboot**. Thermal behavior returns to the system default.
-
----
-
-## Module Structure
-
-```
-module.prop        Module info
-customize.sh       Install script
-common.sh          Shared functions and config loader
-ctl.sh             Backend for the WebUI (save, apply, read, status)
-post-fs-data.sh    Applies thermal zone settings early in boot
-service.sh         Applies the saved profile after boot
-watchdog.sh        Background watchdog
-system.prop        Thermal props (regenerated from your selection)
-webroot/index.html The WebUI
-```
-
----
-
-## Changelog
-
-### v1.3 (WebUI)
-- Added a WebUI with profiles (Off, Light, Balanced, Full, Custom) and per-parameter switches
-- Adjustable trip point limit and watchdog interval
-- Settings persist in `/data/adb/gt30pro_thermal/config.conf`
-- Default behavior is unchanged from v1.2 (Full profile)
-
-### v1.2 (Thermal Only)
-- Removed: CPU and GPU frequency lock, APU/NPU unlock, battery throttle disable, SchedTune/EAS, VM tuning, perf lock props
-- Kept: all thermal disable features
-- Added: GitHub credit (`afifcom321`) in `module.prop`, install messages and script headers
-
-### v1.1
-- `vendor.thermal-mediatek` left running; throttling prevented via cooling devices and thermal zones
-- Safe watchdog
+**If you experience a bootloop:**
+- Boot into Recovery/Safe Mode if possible, then disable the module via KernelSU Manager.
+- If ADB access is still available, remove the module folder manually:
+  ```bash
+  adb shell
+  su
+  rm -rf /data/adb/modules/GT30Pro_ThermalKill
+  reboot
+  ```
+- As a last resort, reflash the official Infinix GT 30 Pro firmware using SP Flash Tool (MediaTek).
 
 ---
 
 ## Compatibility
 
-- **Device:** Infinix GT 30 Pro (MediaTek chipset)
-- **Root:** KernelSU
-- Uses the standard module format, but has not been tested on Magisk or APatch.
-- Other MediaTek devices may work, but sysfs paths can differ and are not guaranteed.
+| Device | Root Method | Status |
+|---|---|---|
+| Infinix GT 30 Pro | KernelSU | Tested |
+| Infinix GT 30 Pro | Magisk | Not tested |
+| Other MediaTek devices | KernelSU/Magisk | Not tested, not recommended |
 
 ---
 
-## Credits
+## Author
 
-Made by **afifcom321** - [github.com/afifcom321](https://github.com/afifcom321)
+**afifcom321** - [github.com/afifcom321](https://github.com/afifcom321)
 
-If this module is useful to you, consider starring the repo on GitHub.
+## License
+
+Released under the [MIT License](LICENSE), Copyright (c) 2026 afifcom321. The license applies to all versions of this project (v1.1, v1.2, v1.3 and later). The software is provided as-is, without warranty of any kind.
